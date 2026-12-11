@@ -15,6 +15,7 @@ enum Retention {
         let c = Store.shared.config, now = Date()
         ClipboardService.shared.prune(before: now - Double(c.clipDays) * day)
         AlertsService.shared.prune(before: now - Double(c.alertDays) * day)
+        _ = QuestionBank.shared                      // first run: bank the questions before old transcripts go
         MeetingService.shared.refreshSessions()      // unkept 24 h; kept after keptDays (0 = keep)
         MeetingService.trimLog(before: now - logDays * day)
         let shots = Paths.home.appendingPathComponent("screenshots"), listen = Paths.home.appendingPathComponent("listen")
@@ -25,7 +26,7 @@ enum Retention {
         }
     }
 
-    /// "Delete all my data": transcripts (kept too), clipboard, alerts, notes, shelf list, Listen,
+    /// "Delete all my data": transcripts (kept too), the question bank, clipboard, alerts, notes, shelf list, Listen,
     /// screenshots, logs, web cache and the pasted meeting context. Settings and API keys stay.
     static func deleteAll() {
         ClipboardService.shared.wipe()
@@ -33,6 +34,7 @@ enum Retention {
         NotesService.shared.wipe()
         ShelfService.shared.clear()
         MeetingService.shared.wipeAll()
+        QuestionBank.shared.wipe()
         Store.shared.config.meetingTopic = ""; Store.shared.config.meetingCV = ""; Store.shared.config.meetingJD = ""
         URLCache.shared.removeAllCachedResponses()
         let fm = FileManager.default

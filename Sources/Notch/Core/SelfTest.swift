@@ -108,6 +108,13 @@ enum SelfTest {
         let fq = MeetingService.mergeFollowUps([(q0, "Tell me about a time a tool failed you."), (q0.addingTimeInterval(3), "What did you do next?"),
                                                 (q0.addingTimeInterval(60), "Why this role?")])
         assert(fq == ["Tell me about a time a tool failed you. What did you do next?", "Why this role?"], "\(fq)")
+        // Question bank: transcript cards and bank entries parse; a reworded question finds the old one.
+        let cards = QuestionBank.fromTranscript("# M\n\n[01:40] Them: hi\n\n## Answers and notes\n\n### Tell me about your proudest achievement this year?\n\nPoints: a\n\nI shipped three apps.\n\n### Delivery summary\n\nx\n")
+        assert(cards.count == 2 && cards[0].0.hasPrefix("Tell me") && cards[0].1.hasSuffix("three apps."), "\(cards)")
+        let ents = QuestionBank.parse("# Question bank\n\n### Why do you want to leave your current job?\n_21 Nov 2026 · micro1_\n\nGrowth.\n")
+        assert(ents == [.init(q: "Why do you want to leave your current job?", meta: "21 Nov 2026 · micro1", a: "Growth.")])
+        assert(QuestionBank.overlap(TrackerService.content("What's the achievement you're proudest of from the past year?"),
+                                    TrackerService.content("Tell me about the achievement from the past year you are proudest of.")) >= 0.4)
         // Job tracker sheet: quoted CSV (commas, "" and new lines inside), sheet id from a link, follow-ups due.
         let rows = TrackerService.csv("Company,Target role,Status,Follow-up date\n\"NEC, India\",\"Sr \"\"Exec\"\"\nBD\",Applied,11-Nov-2026\nOddup,Analyst,Rejected,12-Nov-2026\nEpoch,Researcher,Applied,30-Dec-2099\n")
         assert(rows.count == 4 && rows[1] == ["NEC, India", "Sr \"Exec\"\nBD", "Applied", "11-Nov-2026"], "\(rows)")

@@ -93,6 +93,7 @@ final class NotchController {
             .init(name: "⌃⌥E  Explain what was just said", key: kVK_ANSI_E, mods: m) {
                 MeetingService.shared.ask(); model.show(.meeting)
             },
+            .init(name: "⌃⌥Q  Answer the question on screen", key: kVK_ANSI_Q, mods: m) { MeetingService.shared.readScreen() },
             .init(name: "⌃⌥V  Clipboard", key: kVK_ANSI_V, mods: m) { model.show(.clipboard) },
             .init(name: "⌃⌥P  Play / pause", key: kVK_ANSI_P, mods: m) { MediaService.shared.send(.togglePlayPause) },
         ])

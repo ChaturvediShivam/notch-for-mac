@@ -157,6 +157,9 @@ struct MeetingView: View {
                 .textFieldStyle(.plain).font(.system(size: 14))
                 .onSubmit { mt.ask() }
             if mt.busy { ProgressView().controlSize(.mini) }
+            Button { mt.readScreen() } label: { Image(systemName: "text.viewfinder") }
+                .buttonStyle(PillButtonStyle(tint: Theme.accent)).fixedSize().disabled(mt.busy)
+                .help("Answer the question on the shared screen (⌃⌥Q)")
             Button("Samjhao") { mt.ask() }.buttonStyle(PillButtonStyle(tint: Theme.accent)).fixedSize()
                 .disabled(mt.lines.isEmpty).help("Explain what was just said, or answer what you typed (⌃⌥E)")
         }

@@ -30,6 +30,7 @@ struct Config: Codable, Equatable {
     var meetingAuto = true           // start/stop Meeting mode with Zoom/Meet/Teams calls
     var meetingTopic = ""            // "My words": your work/notes in plain words (answers phrase it professionally)
     var meetingCV = ""               // resume: mine when answering, the candidate's when interviewing
+    var answerStyle = ""            // how to answer: interview feedback / rules
     var meetingJD = ""               // job description / agenda
     var keywordCards = true          // answer cards start with 3–4 keywords to glance at, then the full answer
     var deliveryCoach = false        // practice: camera eye tracking + pacing report after each answer (nothing recorded)
@@ -69,7 +70,7 @@ struct Config: Codable, Equatable {
         city = v(.city, z.city); useLocation = v(.useLocation, z.useLocation); celsius = v(.celsius, z.celsius)
         watchlist = v(.watchlist, z.watchlist); leagues = v(.leagues, z.leagues)
         apiPort = v(.apiPort, z.apiPort); claudeModel = v(.claudeModel, z.claudeModel); claudeCwd = v(.claudeCwd, z.claudeCwd); meetingLocale = v(.meetingLocale, z.meetingLocale); meetingTopic = v(.meetingTopic, z.meetingTopic); meetingAuto = v(.meetingAuto, z.meetingAuto)
-        meetingCV = v(.meetingCV, z.meetingCV); meetingJD = v(.meetingJD, z.meetingJD); meetingRole = v(.meetingRole, z.meetingRole); deliveryCoach = v(.deliveryCoach, z.deliveryCoach); keywordCards = v(.keywordCards, z.keywordCards)
+        meetingCV = v(.meetingCV, z.meetingCV); meetingJD = v(.meetingJD, z.meetingJD); answerStyle = v(.answerStyle, z.answerStyle); meetingRole = v(.meetingRole, z.meetingRole); deliveryCoach = v(.deliveryCoach, z.deliveryCoach); keywordCards = v(.keywordCards, z.keywordCards)
         meetingAI = v(.meetingAI, z.meetingAI); aiModels = v(.aiModels, z.aiModels); aiBaseURL = v(.aiBaseURL, z.aiBaseURL)
         autoSwitchOutput = v(.autoSwitchOutput, z.autoSwitchOutput)
         claudeBackend = v(.claudeBackend, z.claudeBackend); claudeAPIModel = v(.claudeAPIModel, z.claudeAPIModel)

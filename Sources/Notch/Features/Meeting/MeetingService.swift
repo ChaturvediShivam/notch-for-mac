@@ -106,7 +106,7 @@ final class MeetingService: NSObject, ObservableObject {
 
     @Published private(set) var sessions: [MeetSession] = []
     static let lifetime: TimeInterval = 24 * 3600
-    private static var dir: URL { Paths.home.appendingPathComponent("transcripts") }
+    static var dir: URL { Paths.home.appendingPathComponent("transcripts") }
     private static var keptDir: URL { dir.appendingPathComponent("Kept") }
 
     /// Deletes unkept meetings older than 24 h, then lists what's left (newest first).
@@ -603,6 +603,7 @@ final class MeetingService: NSObject, ObservableObject {
          (\.meetingTopic, interviewing ? "What to check" : "My words",
           interviewing ? "Skills to test, doubts about the candidate, must-ask questions…"
                        : "Your work in plain words, any language. Answers turn it into professional language.")]
+        + (interviewing ? [] : [(\.answerStyle, "How to answer", "Feedback or rules for your answers (e.g. from an interview report): lead with numbers, STAR stories…")])
     }
 
     /// Which company this call is with: a calendar event around now, the Job box, or what they said
@@ -668,6 +669,12 @@ final class MeetingService: NSObject, ObservableObject {
         if !sheet.isEmpty {
             parts.append("My job-search tracker (target roles, salary I ask for, companies I applied to, CV notes). " +
                          "Use it for salary and \"why this company\" answers:\n<<<\n\(sheet)\n>>>")
+        }
+        let style = interviewing ? "" : box(c.answerStyle, 4_000)
+        if !style.isEmpty {
+            parts.append("How I want my answers (feedback from earlier interviews). Follow it, but only with facts and numbers " +
+                         "that are in my CV, sheets, notes or the transcript: never make up a metric. If a number is missing, give a " +
+                         "concrete outcome in words and add a last line \"Check: add a number for …\":\n<<<\n\(style)\n>>>")
         }
         if !notes.isEmpty {
             parts.append(interviewing
@@ -880,6 +887,14 @@ final class MeetingService: NSObject, ObservableObject {
         }
     }
 
+    /// Earlier calls' questions like this one (even reworded) and the answer used then: same substance, said fresh.
+    private func bankHint(_ q: String) -> String {
+        let past = QuestionBank.shared.similar(to: q)
+        guard !past.isEmpty else { return "" }
+        return "\nI've been asked similar questions before. Keep the same facts and story (the interviewer may have reworded it), " +
+            "improve the wording if needed:\n<<<\n" + past.map { "Q: \($0.q)\nMy answer then: \(String($0.a.prefix(900)))" }.joined(separator: "\n\n") + "\n>>>\n"
+    }
+
     private func autoSuggest(for line: String, mine: Bool) {
         // The whole turn: the setup before "How do you handle that?" is part of the question.
         let question = lines.lastIndex { $0.text == line }.map { turnText(endingAt: $0) } ?? line
@@ -896,8 +911,7 @@ final class MeetingService: NSObject, ObservableObject {
         I asked in (Hinglish if I used Hinglish).
         """ : """
         I'm in a live meeting. Someone just asked me: "\(question)"
-        \(context)
-
+        \(context)\(bankHint(question))
         Recent transcript ("Them" = other people, "Me" = me):
         \(transcript(lastMinutes: 8))
 
@@ -1019,6 +1033,17 @@ final class MeetingService: NSObject, ObservableObject {
         }
         try? md.write(to: url, atomically: true, encoding: .utf8)
         savedTo = url
+        // The transcript goes in 24 h; its questions and answers stay in the question bank.
+        if Store.shared.config.meetingRole == "answer" {
+            var qa: [(Date, String, String)] = []
+            for s in answers where s.auto && !s.title.hasPrefix(Self.minePrefix) {
+                if let l = qa.last, s.time.timeIntervalSince(l.0) < 8 { qa[qa.count - 1] = (s.time, l.1 + " " + s.title, l.2 + "\n\n" + s.text) }
+                else { qa.append((s.time, s.title, s.text)) }
+            }
+            let f2 = DateFormatter(); f2.dateFormat = "d MMM yyyy"
+            QuestionBank.shared.add(qa.map { ($0.1, $0.2) }, meta: f2.string(from: startedAt ?? Date()) + (callCompany.map { " · \($0)" } ?? ""))
+            QuestionBank.shared.save()
+        }
         log("saved \(url.lastPathComponent)")
     }
 
@@ -1043,6 +1068,40 @@ final class MeetingService: NSObject, ObservableObject {
         """
         run(title: q.isEmpty ? "Samjhao: what was just said?" : q, prompt: prompt, auto: false)
         question = ""
+    }
+
+    /// Reads the screen under the mouse (e.g. a question they're screen-sharing) and answers what's asked on it.
+    /// Notch itself is hidden from capture, so only the shared content is read. Text only (OCR), no image kept.
+    func readScreen() {
+        status = "Reading the screen…"
+        Task {
+            // ponytail: display under the mouse via screencapture -D (1-based NSScreen order); SCScreenshotManager if this picks wrong
+            let mouse = NSEvent.mouseLocation
+            let n = (NSScreen.screens.firstIndex { $0.frame.contains(mouse) } ?? 0) + 1
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("notch-screen-\(UUID().uuidString).png")
+            await Shell.run("/usr/sbin/screencapture", ["-x", "-D", "\(n)", url.path])
+            let text = await OCR.text(in: url)
+            try? FileManager.default.removeItem(at: url)
+            guard !text.isEmpty else { status = "No text on screen (Screen Recording allowed?)"; return }
+            status = ""
+            let style = Store.shared.config.keywordCards ? "First line: \"Points:\" then 3 or 4 short keywords separated by \" · \". Then a blank line, then " : "Then "
+            let prompt = """
+            I'm in a live meeting and this is on the screen right now (read by OCR, may have small errors; menus, tabs and app UI are mixed in):
+            <<<
+            \(text.prefix(6000))
+            >>>
+            \(context)\(bankHint(text))
+            Recent transcript ("Them" = other people, "Me" = me):
+            \(transcript(lastMinutes: 4))
+
+            Find the question or task on the screen that I'm being asked, ignoring the app UI text. First line: "Q:" and that question, short. \
+            \(style)what I'd say out loud: first person, everyday words, the direct answer first, 1 to 4 short sentences. \
+            If it's a coding or written task, give the answer itself, short. If it needs facts I might not know, add a last line starting "Check:". \
+            If there's no question on the screen, say so in one line.
+            """
+            run(title: "On screen", prompt: prompt, auto: false)
+            NotchModel.shared.show(.meeting)
+        }
     }
 
     func summarize() {

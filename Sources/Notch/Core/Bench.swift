@@ -31,6 +31,20 @@ enum Bench {
             }
             return
         }
+        if only == "screen" {
+            // Screen question: capture → OCR → answer card, end to end.
+            let mt = MeetingService.shared
+            mt.readScreen()
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                let t0 = Date()
+                while mt.suggestions.first.map({ !$0.done }) ?? (mt.status.hasPrefix("Reading")) { try? await Task.sleep(for: .milliseconds(200)) }
+                let s = mt.suggestions.first
+                print("status=\(mt.status) secs=\(String(format: "%.1f", Date().timeIntervalSince(t0)))\n\(s?.title ?? "-")\n\(s?.text ?? s?.failed ?? "-")")
+                NSApp.terminate(nil)
+            }
+            return
+        }
         if only == "context" {
             // Linkage + cost: are CVs / tracker / Q&A loaded, which CV and company a call would get, and how long
             // building the answer context takes on the main thread (it runs for every answer).

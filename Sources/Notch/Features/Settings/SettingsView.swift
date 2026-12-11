@@ -223,7 +223,13 @@ struct SettingsView: View {
         row("Clipboard history") { daysMenu(c.clipDays, [1, 7, 30]) }
         row("Alerts") { daysMenu(c.alertDays, [7, 30, 90]) }
         row("Kept meetings") { daysMenu(c.keptDays, [0, 30, 90, 365]) }
-        Text("Unkept meetings delete after 24 h, Listen after 7 days, screenshots after 1 day, logs after 7 days. Pinned clips and notes stay until you remove them. Everything stays on this Mac; nothing is sent to us.")
+        row("Question bank") {
+            HStack(spacing: 6) {
+                Text("\(QuestionBank.shared.entries.count) questions").font(Theme.caption).foregroundStyle(Theme.ink.opacity(0.6))
+                Button("Open") { QuestionBank.shared.save(); NSWorkspace.shared.open(QuestionBank.url) }.buttonStyle(PillButtonStyle())
+            }
+        }
+        Text("Unkept meetings delete after 24 h; the questions you were asked and the answers stay in the question bank (until Delete all). Listen after 7 days, screenshots after 1 day, logs after 7 days. Pinned clips and notes stay until you remove them. Everything stays on this Mac; nothing is sent to us.")
             .font(.system(size: 11)).foregroundStyle(Theme.ink.opacity(0.45))
         HStack {
             Button("Open data folder") { NSWorkspace.shared.open(Paths.home) }.buttonStyle(PillButtonStyle())

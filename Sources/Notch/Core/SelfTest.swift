@@ -168,6 +168,39 @@ enum SelfTest {
         assert((try? JSONDecoder().decode(Config.self, from: Data(#"{"feedback":false}"#.utf8)))?.feedback == false)
         // Turning feedback off hides "Copied", never the volume bar.
         assert(NotchModel.showsHUD(level: 0.5, feedback: false) && !NotchModel.showsHUD(level: nil, feedback: false))
+        // Claude Code hooks. Only static parts: touching AgentsService.shared would rewrite your real hook script.
+        assert(AgentsService.light([.working, .needsYou, .finished]) == .needsYou && AgentsService.light([.finished, .working]) == .working
+               && AgentsService.light([.finished]) == .idle)
+        let allow = String(decoding: try! JSONSerialization.data(withJSONObject: AgentsService.reply("allow"), options: .sortedKeys), as: UTF8.self)
+        assert(allow == #"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}"#, allow)
+        assert(AgentsService.reply(nil).isEmpty && AgentsService.reply("yes").isEmpty)
+        assert(AgentsService.visible("ls\u{202E} a\u{200B}\r\nb\u{A0}") == "ls⟨U+202E⟩ a⟨U+200B⟩⟨U+000D⟩\nb⟨U+00A0⟩")
+        let shown = AgentsService.describe(["command": "rm x", "description": "tidy", "dangerouslyDisableSandbox": true])
+        assert(shown.hasPrefix("rm x\n\n") && shown.contains("dangerouslyDisableSandbox\ntrue") && shown.contains("description\ntidy"), shown)
+        var answers: [String] = []
+        Task { @MainActor in
+            let first = await AgentsService.decision(timeout: 5) { finish in finish("deny"); finish("allow") }
+            let late = await AgentsService.decision(timeout: 0.2) { _ in }
+            let waiting = Task { @MainActor in await AgentsService.decision(timeout: 5) { _ in } }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waiting.cancel()                                     // the hook went away
+            let gone = await waiting.value
+            answers = [first ?? "none", late ?? "none", gone ?? "none"]
+        }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+        assert(answers == ["deny", "none", "none"], "\(answers)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("notch-token-test")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? "old".write(to: dir.appendingPathComponent("token"), atomically: true, encoding: .utf8)
+        let token = LocalServer.loadToken(in: dir)
+        let mode = (try? FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent("token").path))?[.posixPermissions] as? Int
+        assert(token != "old" && token.count == 32 && mode == 0o600 && LocalServer.loadToken(in: dir) == token)
+        try? FileManager.default.removeItem(at: dir)
+        assert(!AgentsService.script(port: 1).contains("X-Notch-Token: $TOKEN\""))
+        // "Done" settles on whatever the other sessions are doing.
+        Spark.shared.resting = .working; Spark.shared.set(.done); wait(); assert(Spark.shared.state == .working)
+        Spark.shared.resting = .idle
         print("selftest: all passed")
         exit(0)
     }

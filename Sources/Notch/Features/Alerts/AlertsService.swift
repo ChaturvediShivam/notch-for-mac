@@ -31,13 +31,14 @@ final class AlertsService: ObservableObject {
         }
     }
 
-    func add(title: String, body: String, source: String) {
+    func add(title: String, body: String, source: String, flash show: Bool = true) {
         let a = NotchAlert(title: title, body: body, source: source)
         alerts.insert(a, at: 0)
         if alerts.count > 100 { alerts.removeLast(alerts.count - 100) }
         DataFile.save("alerts.json", alerts)
-        flash = a
         NSSound(named: "Tink")?.play()
+        guard show else { return }
+        flash = a
         flashWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.flash = nil }
         flashWork = w

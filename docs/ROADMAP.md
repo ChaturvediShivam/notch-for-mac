@@ -82,3 +82,10 @@ Before selling (needs you):
 - [x] "Copied" in the closed pill (volume bar kept); hover springs on buttons and sliders; Settings → Look switch
 - [ ] Brightness feedback: needs the private DisplayServices framework, not added
 - Test by hand: copy something; volume keys; hover buttons and the Home sliders; the Settings switch; Reduce Motion on
+
+## Spark · phase 3: Claude Code approvals and status
+- [x] PermissionRequest instead of PreToolUse; other events drive Spark and the glow; app never edits your settings
+- [x] Token not on any command line; token file 600 and replaced once
+- [x] Full input shown, invisible characters spelled out; Allow locked until scrolled to the end and for 1.5 s
+- [x] Live 60 s no-answer fallback: nothing approved, the terminal prompt still waiting
+- Test by hand: Allow before and after scrolling; Deny; answer Yes in the terminal while a card is open; a question shows amber only

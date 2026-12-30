@@ -22,15 +22,29 @@ final class LocalServer {
     private(set) var running = false
     private(set) var lastError: String?
 
-    static let token: String = {
-        let url = Paths.home.appendingPathComponent("token")
-        if let t = try? String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
+    static let token: String = loadToken(in: Paths.home)
+
+    /// The token file is readable only by you, from the moment it exists. Tokens made before this were
+    /// passed on a command line, so they are replaced once (the "token.v2" marker).
+    nonisolated static func loadToken(in dir: URL) -> String {
+        let url = dir.appendingPathComponent("token"), marker = dir.appendingPathComponent("token.v2")
+        let fm = FileManager.default
+        if fm.fileExists(atPath: marker.path),
+           let t = try? String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
+            chmod(url.path, 0o600)
+            return t
+        }
         let t = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        try? FileManager.default.createDirectory(at: Paths.home, withIntermediateDirectories: true)
-        try? t.write(to: url, atomically: true, encoding: .utf8)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? fm.removeItem(at: url)
+        let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        if fd >= 0 {
+            _ = (t + "\n").withCString { write(fd, $0, strlen($0)) }
+            close(fd)
+            fm.createFile(atPath: marker.path, contents: Data())
+        }
         return t
-    }()
+    }
 
     func route(_ method: String, _ path: String, _ h: @escaping Handler) { routes[method + " " + path] = h }
 
@@ -98,9 +112,13 @@ final class LocalServer {
             return reply(c, 401, ["error": "missing or wrong X-Notch-Token (see ~/.notch/token)"])
         }
         guard let h = routes[r.method + " " + r.path] else { return reply(c, 404, ["error": "not found"]) }
-        Task { @MainActor in
+        let job = Task { @MainActor in
             let (status, obj) = await h(r)
             self.reply(c, status, obj)
+        }
+        // If the caller goes away while we wait (hook cancelled or timed out), tell the handler.
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, done, err in
+            if done || err != nil { job.cancel() }
         }
     }
 

@@ -99,6 +99,8 @@ struct SliderRow: View {
     let symbol: String
     @Binding var value: Double
     var onIcon: (() -> Void)? = nil
+    @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
@@ -116,9 +118,11 @@ struct SliderRow: View {
                     value = max(0, min(1, v.location.x / g.size.width))
                 })
             }
-            .frame(height: 8)
+            .frame(height: hover ? 14 : 8)          // the track opens up under the pointer; the row stays 34
         }
         .padding(.horizontal, 6).frame(height: 34)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+        .onHover { hover = $0 }
+        .animation(reduceMotion ? nil : NotchModel.hoverSpring, value: hover)
     }
 }

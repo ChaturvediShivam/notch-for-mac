@@ -195,6 +195,7 @@ struct SettingsView: View {
         Text("Auto: text turns dark over a bright background and light over a dark one (when see-through), else follows macOS.")
             .font(.system(size: 11)).foregroundStyle(Theme.ink.opacity(0.45))
         toggle("Edge glow and hover glow", c.edgeGlow)
+        toggle("Event glow and feedback (agent colours, Copied)", c.feedback)
         toggle("Liquid Glass (macOS 26)", c.glass)
         row("Transparency") {
             Slider(value: c.opacity, in: 0.3...1).frame(width: 140)

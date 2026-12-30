@@ -11,6 +11,7 @@ struct NotchView: View {
     @ObservedObject private var meeting = MeetingService.shared
     @ObservedObject private var store = Store.shared
     @ObservedObject private var look = Look.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var spark = Spark.shared
 
     var body: some View {
@@ -24,7 +25,7 @@ struct NotchView: View {
 
         ZStack(alignment: .top) {
             NotchBackground(shape: shape, open: open, glass: store.config.glass, opacity: store.config.opacity,
-                            skin: Skin.current, glow: store.config.edgeGlow, light: look.light)
+                            skin: Skin.current, glow: store.config.edgeGlow && eventColor == nil, light: look.light)
             if let activity {
                 LiveActivityView(activity: activity, notchWidth: g.closedSize.width, height: g.closedSize.height)
                     .padding(.horizontal, topR)
@@ -38,14 +39,16 @@ struct NotchView: View {
                     .environment(\.colorScheme, look.light ? .light : .dark)
                     .id(look.light)
                     .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
-                            .animation(.easeOut(duration: 0.20).delay(0.08)),
+                        insertion: reduceMotion ? .opacity.animation(.easeOut(duration: 0.2).delay(0.08))
+                            : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                                .animation(.spring(response: 0.34, dampingFraction: 0.72).delay(0.08)),
                         removal: .opacity.animation(.easeIn(duration: 0.08))))
             }
         }
         .frame(width: size.width + topR * 2, height: size.height)
         .clipShape(shape)
         .contentShape(shape)
+        .overlay { EventGlow(shape: shape, color: eventColor) }       // outside the clip, so it shows round the camera
         // Shadows hang off a plain shape behind the panel. On the whole view they forced every
         // tab's content to be re-rendered offscreen on each frame of the open spring (lag).
         .background {
@@ -65,6 +68,10 @@ struct NotchView: View {
             Button("Quit Notch") { NSApp.terminate(nil) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var eventColor: Color? {
+        store.config.feedback ? EventGlow.color(spark: spark.state, feedback: model.hud != nil) : nil
     }
 
     private func currentSize(_ g: NotchGeometry, _ a: Activity?) -> CGSize {

@@ -53,6 +53,7 @@ struct Config: Codable, Equatable {
     var opacity = 1.0                // open notch background, 0.3…1
     var theme = "classic"            // Skin preset id
     var edgeGlow = true              // glow around the open notch + hover glow
+    var feedback = true              // event glow along the edge + "Copied" in the closed pill
     var hiddenTabs: [String] = []    // tab titles; core tabs stay unless master build
     var accentHex = ""               // master build only: custom accent
     var tintHex = ""                 // master build only: custom background wash
@@ -78,7 +79,7 @@ struct Config: Codable, Equatable {
         launchAtLogin = v(.launchAtLogin, z.launchAtLogin); keepAlive = v(.keepAlive, z.keepAlive)
         clipboardLimit = v(.clipboardLimit, z.clipboardLimit); clipDays = v(.clipDays, z.clipDays); alertDays = v(.alertDays, z.alertDays); keptDays = v(.keptDays, z.keptDays); opacity = v(.opacity, z.opacity); appearance = v(.appearance, z.appearance); glass = v(.glass, z.glass)
         theme = v(.theme, z.theme); edgeGlow = v(.edgeGlow, z.edgeGlow); hiddenTabs = v(.hiddenTabs, z.hiddenTabs)
-        accentHex = v(.accentHex, z.accentHex); tintHex = v(.tintHex, z.tintHex)
+        accentHex = v(.accentHex, z.accentHex); tintHex = v(.tintHex, z.tintHex); feedback = v(.feedback, z.feedback)
     }
 }
 

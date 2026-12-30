@@ -58,6 +58,7 @@ final class NotchController {
         if let dir = ProcessInfo.processInfo.environment["NOTCH_SNAPSHOT"] { snapshotAll(to: URL(fileURLWithPath: dir)) }
         // NOTCH_SPARK=working starts Spark in that state (CPU checks and recordings).
         if let s = ProcessInfo.processInfo.environment["NOTCH_SPARK"].flatMap(SparkState.init) { Spark.shared.set(s) }
+        if let d = ProcessInfo.processInfo.environment["NOTCH_FILM"] { Bench.film(model, window: panel.windowNumber, to: URL(fileURLWithPath: d)) }
         if let f = ProcessInfo.processInfo.environment["NOTCH_CPU"] { Bench.idleCPU(model, to: f) }
         if let b = ProcessInfo.processInfo.environment["NOTCH_BENCH"] { Bench.run(model, only: b == "1" ? nil : b) }
     }

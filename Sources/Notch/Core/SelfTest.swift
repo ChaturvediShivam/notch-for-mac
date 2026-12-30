@@ -161,6 +161,13 @@ enum SelfTest {
         func wait() { RunLoop.main.run(until: Date(timeIntervalSinceNow: Spark.doneFor + 0.3)) }
         Spark.shared.set(.done); wait(); assert(Spark.shared.state == .idle)
         Spark.shared.set(.done); Spark.shared.set(.working); wait(); assert(Spark.shared.state == .working)
+        // Glow: amber wins, then white feedback, then the agent's colour; nothing when idle. The switch survives a reload.
+        assert(EventGlow.color(spark: .needsYou, feedback: true) == Theme.orange && EventGlow.color(spark: .working, feedback: true) == .white)
+        assert(EventGlow.color(spark: .working, feedback: false) == Theme.blue && EventGlow.color(spark: .done, feedback: false) == Theme.green)
+        assert(EventGlow.color(spark: .idle, feedback: false) == nil)
+        assert((try? JSONDecoder().decode(Config.self, from: Data(#"{"feedback":false}"#.utf8)))?.feedback == false)
+        // Turning feedback off hides "Copied", never the volume bar.
+        assert(NotchModel.showsHUD(level: 0.5, feedback: false) && !NotchModel.showsHUD(level: nil, feedback: false))
         print("selftest: all passed")
         exit(0)
     }

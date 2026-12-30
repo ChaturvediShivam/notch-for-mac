@@ -41,7 +41,29 @@ struct GlyphButtonStyle: ButtonStyle {
                         .fill(configuration.isPressed ? Theme.pressed : (hover ? Theme.card : .clear))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .hoverGrow(hover)
                 .onHover { hover = $0 }
         }
+    }
+}
+
+extension View {
+    /// A control grows a little under the pointer, with a spring.
+    func hoverGrow(_ on: Bool) -> some View { modifier(HoverGrow(on: on)) }
+}
+
+/// 5 %, but never more than 2 pt a side, so full-width rows don't get clipped.
+private struct HoverGrow: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { g in
+                Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 }
+            })
+            .scaleEffect(on && !reduceMotion ? min(1.05, 1 + 4 / max(width, 1)) : 1)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchModel.hoverSpring, value: on)
     }
 }

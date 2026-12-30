@@ -32,6 +32,33 @@ enum Bench {
         }
     }
 
+    /// `NOTCH_FILM=<dir>` with `NOTCH_VISIBLE=1`: walks through the glow and feedback states and pictures
+    /// the notch's own window (by number, so nothing else on screen gets in). The clipboard isn't touched.
+    static func film(_ m: NotchModel, window: Int, to dir: URL) {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let script: [(Double, () -> Void)] = [
+            (1.0, {}), (2.5, { Spark.shared.set(.working) }), (2.5, { Spark.shared.set(.needsYou) }),
+            (3.0, { Spark.shared.set(.done) }), (2.2, { m.showHUD("doc.on.doc.fill", text: "Copied") }),
+            (2.2, { m.showHUD("speaker.wave.2.fill", 0.6) }), (2.0, { Spark.shared.set(.working); m.show(.home) }),
+            (1.5, { m.setOpen(false) }), (1.0, { Spark.shared.set(.idle) }),
+        ]
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            let began = Date()
+            var due = 0.0, step = 0, shot = 0
+            let total = script.reduce(0) { $0 + $1.0 }
+            while Date().timeIntervalSince(began) < total {
+                if step < script.count, Date().timeIntervalSince(began) >= due {
+                    script[step].1(); due += script[step].0; step += 1
+                }
+                await Shell.run("/usr/sbin/screencapture", ["-x", "-o", "-l\(window)", dir.appendingPathComponent(String(format: "f%03d.png", shot)).path])
+                shot += 1
+            }
+            try? String(format: "%.2f", Double(shot) / Date().timeIntervalSince(began)).write(to: dir.appendingPathComponent("fps"), atomically: true, encoding: .utf8)
+            NSApp.terminate(nil)
+        }
+    }
+
     /// `only`: "tabs" runs just tab switching (for profiling it with `sample`).
     static func run(_ m: NotchModel, only: String? = nil) {
         // 120 Hz probe in .common mode: it fires late exactly when the main thread was busy.

@@ -96,6 +96,7 @@ final class VoiceService: NSObject, ObservableObject {
     static func paste(_ t: String) {
         let pb = NSPasteboard.general
         pb.clearContents(); pb.setString(t, forType: .string)
+        if AXIsProcessTrusted() { ClipboardService.shared.quietChange = pb.changeCount }     // it's about to be pasted
         guard AXIsProcessTrusted() else {
             AlertsService.shared.add(title: "Dictation copied", body: t, source: "Voice"); return
         }

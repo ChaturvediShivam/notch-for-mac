@@ -70,6 +70,7 @@ struct PillButtonStyle: ButtonStyle {
                           ?? (configuration.isPressed ? Theme.pressed : hover ? Theme.hover : Theme.control)))
                 .opacity(enabled ? 1 : 0.4)
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .hoverGrow(hover && enabled)
                 .onHover { hover = $0 }
         }
     }

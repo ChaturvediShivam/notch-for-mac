@@ -57,10 +57,11 @@ enum NotchTab: Int, CaseIterable, Identifiable {
     }
 }
 
-/// Brief overlay in the closed pill (volume, brightness).
+/// Brief overlay in the closed pill: a level bar (volume) or a word ("Copied").
 struct HUD: Equatable {
     var symbol: String
-    var level: Double
+    var level: Double?
+    var text: String?
 }
 
 @MainActor
@@ -146,10 +147,16 @@ final class NotchModel: ObservableObject {
         if andNotch { setOpen(false) }
     }
 
-    func showHUD(_ symbol: String, _ level: Double) {
-        hud = HUD(symbol: symbol, level: level)
+    /// The volume bar (it has a level) always shows; the "feedback" switch covers only the newer messages.
+    static func showsHUD(level: Double?, feedback: Bool) -> Bool { level != nil || feedback }
+
+    func showHUD(_ symbol: String, _ level: Double? = nil, text: String? = nil) {
+        guard !isOpen, Self.showsHUD(level: level, feedback: Store.shared.config.feedback) else { return }
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let move = calm ? Animation.easeOut(duration: 0.2) : Self.hoverSpring
+        withAnimation(move) { hud = HUD(symbol: symbol, level: level, text: text) }
         hudWork?.cancel()
-        let w = DispatchWorkItem { [weak self] in withAnimation(Self.hoverSpring) { self?.hud = nil } }
+        let w = DispatchWorkItem { [weak self] in withAnimation(move) { self?.hud = nil } }
         hudWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w)
     }

@@ -33,7 +33,7 @@ enum SparkDemo {
                     let width = notch.width + pill.side * 2 + 12      // laid out as LiveActivityView does
                     ZStack(alignment: .leading) {
                         NotchShape(topRadius: 6, bottomRadius: 10).fill(.black)
-                        SparkView(state: state).padding(.leading, 14)
+                        SparkView(state: state).padding(.leading, 16)
                     }
                     .frame(width: width, height: notch.height)
                 } else {                                               // idle lives in the open header: night and day

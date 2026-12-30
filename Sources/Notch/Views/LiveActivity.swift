@@ -31,7 +31,7 @@ enum Activity {
     /// Width added to the closed pill (both sides together).
     var side: CGFloat {
         switch self {
-        case .hud: 90
+        case .hud(let h): h.level == nil ? 64 : 90
         case .voice, .alert, .meeting: 120
         case .approval: 70
         case .timer, .media: 44
@@ -55,9 +55,10 @@ struct LiveActivityView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            leading.frame(width: activity.side, alignment: .leading).padding(.leading, 10)
+            // `side` includes the 10 pt inset, so the row is exactly as wide as the pill.
+            leading.frame(width: activity.side - 10, alignment: .leading).padding(.leading, 10)
             Spacer(minLength: notchWidth)
-            trailing.frame(width: activity.side, alignment: .trailing).padding(.trailing, 10)
+            trailing.frame(width: activity.side - 10, alignment: .trailing).padding(.trailing, 10)
         }
         .frame(height: height)
         .foregroundStyle(.white)
@@ -76,7 +77,7 @@ struct LiveActivityView: View {
                 Text("Meeting").font(.system(size: 11, weight: .semibold))
             }
         case .timer: Image(systemName: "timer").foregroundStyle(Theme.orange)
-        case .spark(let s): SparkView(state: s, size: min(20, height - 4)).padding(.leading, 8)
+        case .spark(let s): SparkView(state: s, size: min(20, height - 4))
         case .media: Artwork(image: media.artwork, size: max(16, height - 10))
         }
     }
@@ -85,13 +86,17 @@ struct LiveActivityView: View {
         switch activity {
         case .approval(let n): Text("\(n) waiting").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.orange)
         case .hud(let h):
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.control)
-                    Capsule().fill(.white).frame(width: g.size.width * h.level)
+            if let level = h.level {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.18))      // the closed pill is black, day or night
+                        Capsule().fill(.white).frame(width: g.size.width * level)
+                    }
                 }
+                .frame(width: 70, height: 5)
+            } else {
+                Text(h.text ?? "").font(.system(size: 11, weight: .semibold))
             }
-            .frame(width: 70, height: 5)
         case .meeting(let t): Text(t.isEmpty ? "Listening…" : String(t.suffix(60))).font(.system(size: 10)).lineLimit(1).truncationMode(.head)
         case .voice(let t, _): Text(t.isEmpty ? "Listening…" : t).font(.system(size: 10)).lineLimit(1).truncationMode(.head)
         case .alert(let a): Text(a.body).font(.system(size: 10)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)

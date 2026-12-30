@@ -76,3 +76,9 @@ Before selling (needs you):
 - [x] Reduce Motion: still ember. `NOTCH_SPARK_DEMO=<dir>` records it and prints CPU per state; `NOTCH_CPU=<file>` measures the closed app
 - [x] Keychain reads moved off the main thread; flicker and music bars played by Core Animation (near-zero CPU)
 - Test by hand: the debug menu; flicker and hop feel; header Spark in day and night; Reduce Motion on; Claude tab opens without a pause
+
+## Spark · phase 2: glow and feedback
+- [x] Edge glow: blue working, amber needs you, green done, white system feedback (fades, never loops)
+- [x] "Copied" in the closed pill (volume bar kept); hover springs on buttons and sliders; Settings → Look switch
+- [ ] Brightness feedback: needs the private DisplayServices framework, not added
+- Test by hand: copy something; volume keys; hover buttons and the Home sliders; the Settings switch; Reduce Motion on

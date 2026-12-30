@@ -1,0 +1,26 @@
+import SwiftUI
+
+enum LensState: String, CaseIterable {
+    case idle, working, needsYou, done
+    var title: String { self == .needsYou ? "Needs you" : rawValue.capitalized }
+}
+
+/// What Lens is doing. Any feature can call `Lens.shared.set(_:)`.
+@MainActor
+final class Lens: ObservableObject {
+    static let shared = Lens()
+    static let doneFor: TimeInterval = 2
+
+    @Published private(set) var state: LensState = .idle
+    private var reset: DispatchWorkItem?
+
+    func set(_ new: LensState) {
+        reset?.cancel(); reset = nil          // a newer state must not be overwritten by an old "done"
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(calm ? .easeOut(duration: 0.2) : NotchModel.spring) { state = new }
+        guard new == .done else { return }
+        let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.set(.idle) } }
+        reset = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.doneFor, execute: w)
+    }
+}

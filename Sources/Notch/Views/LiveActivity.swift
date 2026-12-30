@@ -7,6 +7,7 @@ enum Activity {
     case voice(String, listening: Bool)
     case meeting(String)
     case alert(NotchAlert)
+    case lens(LensState)
     case timer
     case media(playing: Bool)
 
@@ -20,6 +21,8 @@ enum Activity {
         let v = VoiceService.shared
         if v.mode != .idle { return .voice(v.tail, listening: v.mode == .listening) }
         if let a = AlertsService.shared.flash { return .alert(a) }
+        // Idle Lens stays in the open header only, so the closed pill doesn't widen over the menu bar.
+        if Lens.shared.state != .idle { return .lens(Lens.shared.state) }
         if TimerService.shared.running { return .timer }
         if let n = MediaService.shared.now, n.playing, !n.title.isEmpty { return .media(playing: true) }
         return nil
@@ -32,6 +35,7 @@ enum Activity {
         case .voice, .alert, .meeting: 120
         case .approval: 70
         case .timer, .media: 44
+        case .lens: 34
         }
     }
 
@@ -72,6 +76,7 @@ struct LiveActivityView: View {
                 Text("Meeting").font(.system(size: 11, weight: .semibold))
             }
         case .timer: Image(systemName: "timer").foregroundStyle(Theme.orange)
+        case .lens(let s): LensView(state: s, size: min(22, height - 2)).padding(.leading, 6)
         case .media: Artwork(image: media.artwork, size: max(16, height - 10))
         }
     }
@@ -96,6 +101,7 @@ struct LiveActivityView: View {
                     .foregroundStyle(Theme.orange)
             }
         case .media: Equalizer()
+        case .lens: EmptyView()
         }
     }
 }

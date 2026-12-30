@@ -69,3 +69,9 @@ Before selling (needs you):
 - [x] Entitlements for hardened runtime (mic, camera, Apple Events, calendar, location); tested with a hardened build
 - [x] Tested: planted old files/log lines/alerts were removed, new ones kept; delete-all left only settings, token, hooks
 - [x] Shared rule set for Mac + Windows in docs/PRIVACY.md
+
+## Lens · phase 1: the character
+- [x] `Features/Lens/`: drawn with shapes, idle / working / needs you / done, `Lens.shared.set(_:)`
+- [x] Open-panel header (always) and closed pill (when not idle); right-click → "Lens (debug)" (master build)
+- [x] Reduce Motion: still poses. `NOTCH_LENS_DEMO=<dir>` writes frames and prints CPU per state
+- Test by hand: the debug menu; spring feel; header Lens in day and night; hover on the pill while a state shows; Reduce Motion on

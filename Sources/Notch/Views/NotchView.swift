@@ -11,6 +11,7 @@ struct NotchView: View {
     @ObservedObject private var meeting = MeetingService.shared
     @ObservedObject private var store = Store.shared
     @ObservedObject private var look = Look.shared
+    @ObservedObject private var lens = Lens.shared
 
     var body: some View {
         let g = model.geometry
@@ -56,6 +57,11 @@ struct NotchView: View {
         }
         .onTapGesture { if !model.isOpen { model.setOpen(true) } }
         .contextMenu {
+            if Skin.isMaster {
+                Menu("Lens (debug)") {
+                    ForEach(LensState.allCases, id: \.self) { s in Button(s.title) { lens.set(s) } }
+                }
+            }
             Button("Quit Notch") { NSApp.terminate(nil) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -76,6 +82,7 @@ struct OpenPanel: View {
     @EnvironmentObject private var model: NotchModel
     let bandHeight: CGFloat
     let notchWidth: CGFloat
+    @ObservedObject private var lens = Lens.shared
 
     var body: some View {
         VStack(spacing: 10) {
@@ -94,6 +101,7 @@ struct OpenPanel: View {
 
     private var header: some View {
         HStack(spacing: 8) {
+            LensView(state: lens.state, ink: Theme.ink)
             let mark = Skin.current.mark
             if !mark.isEmpty {
                 Image(systemName: mark).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)

@@ -13,7 +13,7 @@ struct ClaudeView: View {
             if !store.config.netClaude {
                 Hint("Claude is off. Turn it on in Settings → Privacy.")
             } else if svc.useAPI {
-                if svc.hasKey || ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] != nil { chat } else { keyEntry }
+                if svc.hasKey == true { chat } else if svc.hasKey == false { keyEntry } else { Hint("Reading your key from the Keychain…") }
             } else if svc.claudePath == nil {
                 Hint("Claude Code isn't installed (or not found).\nInstall it from claude.com/claude-code, run `claude` once to log in, then reopen this tab.")
                     .onAppear { svc.locateClaude() }
@@ -145,7 +145,7 @@ struct ClaudeView: View {
             }
             Menu {
                 Button("New chat") { svc.newChat() }
-                if svc.useAPI && svc.hasKey { Button("Remove API key") { svc.saveKey("") } }
+                if svc.useAPI && svc.hasKey == true { Button("Remove API key") { svc.saveKey("") } }
             } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)
         }

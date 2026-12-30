@@ -33,14 +33,17 @@ final class ClaudeService: ObservableObject {
     @Published var error: String?
     @Published private(set) var claudePath: String?
 
-    @Published private(set) var hasKey = Keychain.get("anthropic") != nil
+    @Published private(set) var hasKey: Bool?          // nil while the Keychain is still being read
     var apiTask: Task<Void, Never>?
     private var sessionID: String?
     private var proc: Process?
     private var buffer = Data()
     private var turnText = ""        // text of the current assistant message within the turn
 
-    private init() { locateClaude() }
+    private init() {
+        locateClaude()
+        Task { hasKey = await apiKey() != nil }
+    }
 
     /// GUI apps don't get your shell PATH, so look in the usual install spots, then ask a login shell.
     func locateClaude() {
@@ -65,11 +68,11 @@ final class ClaudeService: ObservableObject {
     }
 
     func saveKey(_ k: String) {
-        Keychain.set("anthropic", k.trimmingCharacters(in: .whitespacesAndNewlines))
-        hasKey = Keychain.get("anthropic") != nil
+        let key = k.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task { await Keychain.store("anthropic", key); hasKey = await apiKey() != nil }
     }
 
-    var apiKey: String? { Keychain.get("anthropic") ?? ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] }
+    func apiKey() async -> String? { await Keychain.load("anthropic") ?? ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] }
 
     func newChat() { stop(); messages = []; attachments = []; error = nil; sessionID = nil }
 

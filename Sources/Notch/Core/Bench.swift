@@ -8,6 +8,30 @@ enum Bench {
     private static var last = CACurrentMediaTime()
     private static var gaps: [Double] = []
 
+    /// `NOTCH_CPU=<file>`: after 30 s of settling, measures this app's CPU over 60 s, noting each second
+    /// whether the notch was open or showing a live activity, so a disturbed run is visible.
+    static func idleCPU(_ m: NotchModel, to path: String) {
+        func used() -> Double {
+            var u = rusage()
+            getrusage(RUSAGE_SELF, &u)
+            return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            let start = used(), began = CACurrentMediaTime()
+            var last = start, lines: [String] = []
+            for i in 1...60 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                let now = used()
+                let showing = Activity.current().map { String(describing: $0).prefix(12) } ?? "nothing"
+                lines.append(String(format: "%2d  %5.1f %%  %@  %@", i, (now - last) * 100, m.isOpen ? "OPEN" : "closed", String(showing)))
+                last = now
+            }
+            lines.append(String(format: "average %.2f %% over %.0f s", (used() - start) / (CACurrentMediaTime() - began) * 100, CACurrentMediaTime() - began))
+            try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        }
+    }
+
     /// `only`: "tabs" runs just tab switching (for profiling it with `sample`).
     static func run(_ m: NotchModel, only: String? = nil) {
         // 120 Hz probe in .common mode: it fires late exactly when the main thread was busy.

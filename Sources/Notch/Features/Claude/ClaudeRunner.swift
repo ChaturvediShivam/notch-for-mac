@@ -27,26 +27,44 @@ enum ClaudeRunner {
             let model = (cfg.aiModels[p.id] ?? "").trimmingCharacters(in: .whitespaces)
             if !p.cli.isEmpty { return cli(prompt, name: p.cli, model: model) }
             let base = p.id == "custom" ? cfg.aiBaseURL : p.base
-            let key = Keychain.get(keyName(p.id))
-            if model.isEmpty || base.isEmpty || (p.needsKey && key == nil) {
-                return AsyncThrowingStream { $0.finish(throwing: err("Set up \(p.name) in Settings → Meeting answers")) }
+            return after({ await Keychain.load(keyName(p.id)) }) { key in
+                if model.isEmpty || base.isEmpty || (p.needsKey && key == nil) {
+                    return AsyncThrowingStream { $0.finish(throwing: err("Set up \(p.name) in Settings → Meeting answers")) }
+                }
+                return openAI(prompt, base: base, key: key, model: model)
             }
-            return openAI(prompt, base: base, key: key, model: model)
         }
         // Meeting has its own Claude model (Settings → Meeting answers → Model), Sonnet by default:
         // fast enough to read during a call, and the Claude tab keeps whatever it uses (e.g. Opus).
         let typed = (cfg.aiModels["claude"] ?? "").trimmingCharacters(in: .whitespaces).lowercased()
         let meet = typed.isEmpty ? "sonnet" : typed
         if cfg.claudeBackend == "api" {
-            guard let key = ClaudeService.shared.apiKey else {
-                return AsyncThrowingStream { $0.finish(throwing: err("Add your Anthropic API key in the Claude tab")) }
+            return after({ await ClaudeService.shared.apiKey() }) { key in
+                guard let key else {
+                    return AsyncThrowingStream { $0.finish(throwing: err("Add your Anthropic API key in the Claude tab")) }
+                }
+                return api(prompt, key: key, model: ["sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5", "opus": "claude-opus-5-5"][meet] ?? meet)
             }
-            return api(prompt, key: key, model: ["sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5", "opus": "claude-opus-5-5"][meet] ?? meet)
         }
         guard let claude = ClaudeService.shared.claudePath else {
             return AsyncThrowingStream { $0.finish(throwing: err("Claude Code not found")) }
         }
         return code(prompt, claude: claude, model: meet)
+    }
+
+    /// Reads the key off the main thread, then streams from whatever `make` builds with it.
+    @MainActor
+    private static func after(_ key: @escaping @MainActor () async -> String?,
+                              _ make: @escaping @MainActor (String?) -> AsyncThrowingStream<String, Error>) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { cont in
+            let task = Task { @MainActor in
+                do {
+                    for try await chunk in make(await key()) { cont.yield(chunk) }
+                    cont.finish()
+                } catch { cont.finish(throwing: error) }
+            }
+            cont.onTermination = { _ in task.cancel() }
+        }
     }
 
     private static func err(_ s: String) -> NSError { NSError(domain: "Claude", code: 0, userInfo: [NSLocalizedDescriptionKey: s]) }

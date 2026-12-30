@@ -10,9 +10,9 @@ struct SettingsView: View {
     @State private var axTrusted = AXIsProcessTrusted()
     @State private var aiKey = ""
     @State private var confirmWipe = false
-    /// Read once: a Keychain lookup on every redraw made Settings stutter.
-    @State private var savedKeys = Set(ClaudeRunner.providers.map(\.id).filter { Keychain.get(ClaudeRunner.keyName($0)) != nil })
-    @State private var anthropicSaved = Keychain.get("anthropic") != nil
+    /// Filled off the main thread when the tab appears.
+    @State private var savedKeys: Set<String> = []
+    @State private var anthropicSaved = false
 
     private var c: Binding<Config> { $store.config }
 
@@ -46,9 +46,12 @@ struct SettingsView: View {
                         field("Apps Script web app link (…/exec)", c.sheetWriteURL)
                         Button("Copy script") {
                             // The key lives in the Keychain and in the script; the sheet only accepts requests carrying it.
-                            let key = Keychain.get("sheet-write") ?? { let k = UUID().uuidString; Keychain.set("sheet-write", k); return k }()
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(TrackerService.script(key: key), forType: .string)
+                            Task {
+                                var key = await Keychain.load("sheet-write")
+                                if key == nil { key = UUID().uuidString; await Keychain.store("sheet-write", key) }
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(TrackerService.script(key: key!), forType: .string)
+                            }
                         }.buttonStyle(PillButtonStyle())
                     }
                     Text("After a call: the tracker row gets \"Interviewed\" + a follow-up in 3 days, and questions your Q&A doesn't have are added to it. Setup: in the tracker sheet, Extensions → Apps Script, paste the copied script, Deploy → Web app (Execute as: Me, Access: Anyone), paste the …/exec link here.")
@@ -154,6 +157,10 @@ struct SettingsView: View {
                     if !message.isEmpty { Text(message).font(.system(size: 11)).foregroundStyle(Theme.orange) }
                 }
             }
+        }
+        .task {
+            anthropicSaved = await Keychain.load("anthropic") != nil
+            for p in ClaudeRunner.providers where await Keychain.load(ClaudeRunner.keyName(p.id)) != nil { savedKeys.insert(p.id) }
         }
         .onAppear { axTrusted = AXIsProcessTrusted() }
     }
@@ -284,11 +291,12 @@ struct SettingsView: View {
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.control))
                     if !aiKey.isEmpty {
                         Button("Save") {
-                            Keychain.set(ClaudeRunner.keyName(id), aiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                            let key = aiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task { await Keychain.store(ClaudeRunner.keyName(id), key) }
                             aiKey = ""; savedKeys.insert(id)
                         }.buttonStyle(PillButtonStyle(tint: Theme.accent))
                     } else if saved {
-                        Button("Remove") { Keychain.set(ClaudeRunner.keyName(id), nil); savedKeys.remove(id) }.buttonStyle(PillButtonStyle())
+                        Button("Remove") { Task { await Keychain.store(ClaudeRunner.keyName(id), nil) }; savedKeys.remove(id) }.buttonStyle(PillButtonStyle())
                     }
                 }
             }

@@ -190,7 +190,7 @@ final class TrackerService: ObservableObject {
     func report(company: String?, questions: [String]) async -> String? {
         let c = Store.shared.config
         guard c.netTracker, let url = URL(string: c.sheetWriteURL.trimmingCharacters(in: .whitespaces)), url.scheme == "https",
-              let key = Keychain.get("sheet-write"), company != nil || !questions.isEmpty else { return nil }
+              company != nil || !questions.isEmpty, let key = await Keychain.load("sheet-write") else { return nil }
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "d-MMM-yyyy"
         let today = f.string(from: Date()), follow = f.string(from: Date().addingTimeInterval(3 * 86400))
         var body: [String: Any] = ["key": key, "date": today, "questions": questions,

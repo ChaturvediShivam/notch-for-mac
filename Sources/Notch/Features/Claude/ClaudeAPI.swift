@@ -4,18 +4,24 @@ import UniformTypeIdentifiers
 /// API backend: Messages API over raw HTTP + SSE (Swift has no official Anthropic SDK).
 extension ClaudeService {
     func sendAPI(_ text: String) {
-        guard let key = apiKey else { error = "Add your Anthropic API key first"; return }
-        var blocks: [[String: Any]] = []
-        for a in attachments {
-            guard let b = Self.block(for: a.url) else { error = "Can't attach \(a.name) (not text, image or PDF, or too large)"; return }
-            blocks.append(b)
+        setStreaming(true)                   // no second send while the key is being read
+        apiTask = Task {
+            // Key first: without one, the draft and attachments must stay where they are.
+            guard let key = await apiKey() else { error = "Add your Anthropic API key first"; setStreaming(false); return }
+            guard !Task.isCancelled else { return }
+            var blocks: [[String: Any]] = []
+            for a in attachments {
+                guard let b = Self.block(for: a.url) else {
+                    error = "Can't attach \(a.name) (not text, image or PDF, or too large)"; setStreaming(false); return
+                }
+                blocks.append(b)
+            }
+            blocks.append(["type": "text", "text": text.isEmpty ? "Please look at the attached file(s)." : text])
+            messages.append(ChatMessage(role: "user", text: text, attachments: attachments.map(\.name), blocks: blocks))
+            messages.append(ChatMessage(role: "assistant", text: ""))
+            draft = ""; attachments = []; error = nil
+            await stream(key: key)
         }
-        blocks.append(["type": "text", "text": text.isEmpty ? "Please look at the attached file(s)." : text])
-        messages.append(ChatMessage(role: "user", text: text, attachments: attachments.map(\.name), blocks: blocks))
-        messages.append(ChatMessage(role: "assistant", text: ""))
-        draft = ""; attachments = []; error = nil
-        setStreaming(true)
-        apiTask = Task { await stream(key: key) }
     }
 
     /// Image (png/jpeg/gif/webp; others converted to PNG), PDF, or UTF-8 text file as a content block.

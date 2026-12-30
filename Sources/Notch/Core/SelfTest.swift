@@ -157,10 +157,10 @@ enum SelfTest {
         Retention.deleteFiles(in: tmp, before: Date(timeIntervalSinceNow: -7 * 86_400))
         assert(!FileManager.default.fileExists(atPath: old.path) && FileManager.default.fileExists(atPath: new.path))
         try? FileManager.default.removeItem(at: tmp)
-        // Lens: "done" goes back to idle by itself, unless something newer replaced it.
-        func wait() { RunLoop.main.run(until: Date(timeIntervalSinceNow: Lens.doneFor + 0.3)) }
-        Lens.shared.set(.done); wait(); assert(Lens.shared.state == .idle)
-        Lens.shared.set(.done); Lens.shared.set(.working); wait(); assert(Lens.shared.state == .working)
+        // Spark: "done" goes back to idle by itself, unless something newer replaced it.
+        func wait() { RunLoop.main.run(until: Date(timeIntervalSinceNow: Spark.doneFor + 0.3)) }
+        Spark.shared.set(.done); wait(); assert(Spark.shared.state == .idle)
+        Spark.shared.set(.done); Spark.shared.set(.working); wait(); assert(Spark.shared.state == .working)
         print("selftest: all passed")
         exit(0)
     }

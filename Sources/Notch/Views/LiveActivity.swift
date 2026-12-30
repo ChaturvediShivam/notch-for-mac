@@ -7,7 +7,7 @@ enum Activity {
     case voice(String, listening: Bool)
     case meeting(String)
     case alert(NotchAlert)
-    case lens(LensState)
+    case spark(SparkState)
     case timer
     case media(playing: Bool)
 
@@ -21,8 +21,8 @@ enum Activity {
         let v = VoiceService.shared
         if v.mode != .idle { return .voice(v.tail, listening: v.mode == .listening) }
         if let a = AlertsService.shared.flash { return .alert(a) }
-        // Idle Lens stays in the open header only, so the closed pill doesn't widen over the menu bar.
-        if Lens.shared.state != .idle { return .lens(Lens.shared.state) }
+        // Idle Spark stays in the open header only, so the closed pill doesn't widen over the menu bar.
+        if Spark.shared.state != .idle { return .spark(Spark.shared.state) }
         if TimerService.shared.running { return .timer }
         if let n = MediaService.shared.now, n.playing, !n.title.isEmpty { return .media(playing: true) }
         return nil
@@ -35,7 +35,7 @@ enum Activity {
         case .voice, .alert, .meeting: 120
         case .approval: 70
         case .timer, .media: 44
-        case .lens: 34
+        case .spark: 34
         }
     }
 
@@ -76,7 +76,7 @@ struct LiveActivityView: View {
                 Text("Meeting").font(.system(size: 11, weight: .semibold))
             }
         case .timer: Image(systemName: "timer").foregroundStyle(Theme.orange)
-        case .lens(let s): LensView(state: s, size: min(22, height - 2)).padding(.leading, 6)
+        case .spark(let s): SparkView(state: s, size: min(20, height - 4)).padding(.leading, 8)
         case .media: Artwork(image: media.artwork, size: max(16, height - 10))
         }
     }
@@ -101,23 +101,43 @@ struct LiveActivityView: View {
                     .foregroundStyle(Theme.orange)
             }
         case .media: Equalizer()
-        case .lens: EmptyView()
+        case .spark: EmptyView()
         }
     }
 }
 
-/// Three bouncing bars while music plays.
+/// Bouncing bars while music plays. Core Animation runs them in the window server: redrawing them in
+/// SwiftUI instead cost about 1.5 % CPU the whole time a song played.
 struct Equalizer: View {
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 0.12)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2) {
-                ForEach(0..<4, id: \.self) { i in
-                    Capsule().fill(Theme.green)
-                        .frame(width: 2.5, height: 4 + 8 * abs(sin(t * (2.6 + Double(i) * 0.9) + Double(i))))
+    var body: some View { Bars().frame(width: 16, height: 14) }
+
+    private struct Bars: NSViewRepresentable {
+        func makeNSView(context: Context) -> BarsView { BarsView() }
+        func updateNSView(_ view: BarsView, context: Context) {}
+    }
+
+    private final class BarsView: NSView {
+        override func viewDidMoveToWindow() {       // animations are dropped off screen, so (re)add them here
+            guard window != nil else { return }
+            wantsLayer = true
+            layer?.sublayers = (0..<4).map { i in
+                let bar = CALayer()
+                bar.backgroundColor = NSColor(Theme.green).cgColor
+                bar.cornerRadius = 1.25
+                bar.frame = CGRect(x: CGFloat(i) * 4.5, y: 3, width: 2.5, height: 8)
+                if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    let a = CABasicAnimation(keyPath: "bounds.size.height")
+                    a.fromValue = 4
+                    a.toValue = 12
+                    a.duration = 1.5 / (2.6 + Double(i) * 0.9)
+                    a.timeOffset = Double(i) * 0.23
+                    a.autoreverses = true
+                    a.repeatCount = .infinity
+                    a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    bar.add(a, forKey: "bounce")
                 }
+                return bar
             }
-            .frame(height: 14)
         }
     }
 }

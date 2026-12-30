@@ -39,6 +39,11 @@ enum Keychain {
         return String(decoding: d, as: UTF8.self)
     }
 
+    /// A Keychain call can block for seconds (macOS may show a permission prompt), so never call
+    /// `get` / `set` on the main thread: use these.
+    static func load(_ account: String) async -> String? { await Task.detached { get(account) }.value }
+    static func store(_ account: String, _ value: String?) async { await Task.detached { set(account, value) }.value }
+
     static func set(_ account: String, _ value: String?) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrService as String: service, kSecAttrAccount as String: account]

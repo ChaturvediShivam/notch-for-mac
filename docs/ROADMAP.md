@@ -70,8 +70,9 @@ Before selling (needs you):
 - [x] Tested: planted old files/log lines/alerts were removed, new ones kept; delete-all left only settings, token, hooks
 - [x] Shared rule set for Mac + Windows in docs/PRIVACY.md
 
-## Lens · phase 1: the character
-- [x] `Features/Lens/`: drawn with shapes, idle / working / needs you / done, `Lens.shared.set(_:)`
-- [x] Open-panel header (always) and closed pill (when not idle); right-click → "Lens (debug)" (master build)
-- [x] Reduce Motion: still poses. `NOTCH_LENS_DEMO=<dir>` writes frames and prints CPU per state
-- Test by hand: the debug menu; spring feel; header Lens in day and night; hover on the pill while a state shows; Reduce Motion on
+## Spark · phase 1: the character
+- [x] `Features/Spark/`: drawn with shapes, idle / working / needs you / done, `Spark.shared.set(_:)`
+- [x] Open-panel header (always) and closed pill (when not idle); right-click → "Spark (debug)" (master build); blue flame with an orange tip
+- [x] Reduce Motion: still ember. `NOTCH_SPARK_DEMO=<dir>` records it and prints CPU per state; `NOTCH_CPU=<file>` measures the closed app
+- [x] Keychain reads moved off the main thread; flicker and music bars played by Core Animation (near-zero CPU)
+- Test by hand: the debug menu; flicker and hop feel; header Spark in day and night; Reduce Motion on; Claude tab opens without a pause
